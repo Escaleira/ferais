@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="css/jogo.css">
 </head>
 <body>
-<canvas id="screen" width="768" height="576"></canvas>
+<canvas id="screen" width="768" height="576" role="img" aria-label="FERAIS"></canvas>
 <div id="stage">
   <div id="battle" hidden>
     <div id="hudfoe" class="hud"></div>
@@ -23,9 +23,10 @@
   </div>
   <div id="banner"></div>
   <div id="saved"></div>
-  <div id="toast"></div>
+  <div id="toast" role="status"></div>
+  <div id="fala" aria-live="polite"></div>
   <div id="dcard" hidden></div>
-  <div id="dialog" hidden><span id="dname" hidden></span><span id="dtext"></span><span id="dnext">▼</span></div>
+  <div id="dialog" hidden><span id="dname" aria-hidden="true" hidden></span><span id="dtext" aria-hidden="true"></span><span id="dnext" aria-hidden="true">▼</span></div>
   <div id="menus"></div>
 </div>
 <div id="wipe" hidden></div>
