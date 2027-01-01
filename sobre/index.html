@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<title>FERAIS: RPG de criaturas</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Um RPG de capturar criaturas em que a aurora muda cada noite, cada rota e cada combate. Joga a demo grátis no browser.">
+<meta name="theme-color" content="#0b0826">
+<meta property="og:type" content="website">
+<meta property="og:title" content="FERAIS: A Aurora de Valdária">
+<meta property="og:description" content="Um RPG de capturar criaturas em que a aurora muda cada noite, cada rota e cada combate.">
+<meta property="og:image" content="https://escaleira.github.io/ferais/icones/partilha.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icone.png">
+<script>
+/* O que ainda falta decidir. Enquanto um valor estiver vazio, a página não o mostra, e o botão de compra diz «Em breve no itch.io». */
+const LOJA = {
+  comprar: '',   // endereço da página do itch.io, por exemplo 'https://nome.itch.io/ferais'
+  preco: '',     // tal como deve aparecer, por exemplo '4,99 $'
+  autor: '',     // o teu nome ou o do estúdio
+  contacto: '',  // endereço de correio ou página de contacto (fica à vista de toda a gente)
+  demo: 'https://escaleira.github.io/ferais/',
+  trailer: '../trailer/',
+};
+/* a língua escolhe-se antes de desenhar, para não se ver uma a trocar pela outra */
+{
+  const pedida = new URLSearchParams(location.search).get('lang');
+  let guardada = null; try { guardada = localStorage.getItem('ferais-pagina-lingua'); } catch (e) { }
+  const l = pedida || guardada || (navigator.language || 'pt');
+  document.documentElement.lang = /^pt/i.test(l) ? 'pt' : 'en';
+}
+</script>
+<style>
+:root {
+  --noite: #0b0826; --papel: #fffaf0; --texto: #ece6fb; --suave: #c3b6e2; --linha: #b9a7dc40; --painel: #0f0a2ce0;
+  --ouro: #ffd978; --tinta: #221a36; --aurora: #50ffb4; --lado: max(20px, calc((100vw - 1240px) / 2));
+  --titulo: Georgia, "Noto Serif", "Times New Roman", serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; scroll-padding-top: 76px; -webkit-text-size-adjust: 100%; background: var(--noite); color-scheme: dark; }
+body { margin: 0; color: var(--texto); font: 17px/1.6 "Trebuchet MS", "Segoe UI", Roboto, "Noto Sans", sans-serif; overflow-x: clip; }
+html[lang=pt] body [lang=en], html[lang=en] body [lang=pt] { display: none; }
+img { display: block; max-width: 100%; height: auto; }
+.px { image-rendering: pixelated; }
+h1, h2, h3, p, figure, dl, dd { margin: 0; }
+h2 { font: bold clamp(30px, 4.2vw, 48px)/1.12 var(--titulo); color: var(--papel); text-wrap: balance; }
+h3 { font: bold 24px/1.25 var(--titulo); color: var(--papel); text-wrap: balance; }
+p { max-width: 62ch; text-wrap: pretty; }
+a { color: var(--ouro); text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--aurora); outline-offset: 3px; border-radius: 6px; }
+section { padding: clamp(56px, 8vw, 104px) var(--lado) 0; position: relative; }
+.entrada { margin: 16px 0 32px; font-size: 18px; }
+section :is(h2, h3, p, th, td, .quem) { text-shadow: 0 1px 6px #0b0826b3; }
+
+/* o céu: uma tela pequena esticada, com os mesmos quadradinhos do jogo */
+#ceu { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; image-rendering: pixelated; }
+
+.barra { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 6px 22px; padding: 8px var(--lado); background: #0b0826f0; border-bottom: 1px solid var(--linha); }
+.barra > a { display: inline-flex; align-items: center; min-height: 44px; color: var(--texto); text-decoration: none; }
+.barra > a:hover { color: var(--ouro); }
+.barra .marca { font: bold 22px/1 var(--titulo); color: var(--ouro); margin-right: auto; }
+.linguas { display: flex; border: 1px solid var(--linha); border-radius: 10px; overflow: hidden; }
+.linguas button { min-width: 46px; min-height: 44px; border: 0; background: none; color: var(--suave); font: inherit; font-size: 15px; cursor: pointer; }
+.linguas button[aria-pressed=true] { background: #b9a7dc33; color: var(--papel); font-weight: bold; }
+.linguas button:focus-visible { outline-offset: -4px; }
+
+.botao { display: inline-flex; align-items: center; justify-content: center; min-height: 54px; padding: 10px 26px; border-radius: 12px; border: 2px solid transparent; font-weight: bold; font-size: 18px; line-height: 1.2; text-align: center; text-decoration: none; cursor: pointer; font-family: inherit; }
+.botao.cheio { background: linear-gradient(#ffe7a6, #f5b945); color: var(--tinta); box-shadow: inset 0 -4px 0 #b9781f66; }
+.botao.cheio:hover { background: linear-gradient(#fff0c4, #ffc95c); }
+.botao.cheio:active { transform: translateY(2px); box-shadow: inset 0 -2px 0 #b9781f66; }
+.botao.leve { border-color: #b9a7dc99; color: var(--papel); background: #0b082699; }
+.botao.leve:hover { border-color: var(--ouro); color: var(--ouro); }
+.botao.parado { border: 2px dashed #b9a7dc80; color: var(--suave); cursor: default; }
+.botoes { display: flex; flex-wrap: wrap; gap: 14px; }
+
+/* topo */
+.topo { padding-top: 0; min-height: clamp(560px, calc(94svh - 62px), 1120px); display: flex; flex-direction: column; justify-content: center; padding-bottom: 150px; overflow: clip; }
+.topo h1 { width: min(560px, 44vw, 62svh); }
+.topo h1 span { display: block; font: italic 24px/1.3 var(--titulo); color: var(--papel); margin: 6px 0 0 8px; text-shadow: 0 2px 6px #0b0826; }
+.topo .cena { position: absolute; inset: auto 0 0 0; z-index: -1; }
+.topo .cena img { width: 100%; height: auto; min-height: 480px; object-fit: cover; object-position: right bottom; }
+.topo .texto { width: min(520px, 42vw); margin-top: 26px; }
+.topo .texto p { font-size: 20px; line-height: 1.5; color: var(--papel); text-shadow: 0 1px 8px #0b0826, 0 0 2px #0b0826; }
+.topo .botoes { margin: 28px 0 14px; }
+.topo .texto .nota { font-size: 16px; color: var(--texto); }
+
+/* trailer */
+.ecra { position: relative; margin-top: 30px; border-radius: 14px; overflow: hidden; background: #05030f; border: 1px solid var(--linha); aspect-ratio: 16 / 9; max-width: calc(84svh * 16 / 9); margin-inline: auto; }
+.ecra video { width: 100%; height: 100%; display: block; }
+.ecra button { position: absolute; inset: 0; width: 100%; border: 0; background: #0b082640; cursor: pointer; display: grid; place-items: center; }
+.ecra button span { display: inline-flex; align-items: center; gap: 12px; }
+.ecra button svg { width: 20px; height: 22px; fill: currentColor; }
+.ecra.a-dar button { display: none; }
+
+/* a aurora desta noite */
+.noites { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.noites button { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 60px; padding: 8px 12px; border-radius: 12px; border: 2px solid var(--linha); background: var(--painel); color: var(--texto); font: inherit; cursor: pointer; }
+.noites button i { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--c); box-shadow: 0 0 14px var(--c); }
+.noites button:hover { border-color: var(--c); }
+.noites button[aria-pressed=true] { border-color: var(--c); color: var(--papel); font-weight: bold; background: #1b1542; }
+.efeito { display: grid; grid-template-columns: auto 1fr; gap: 8px 32px; align-items: center; margin: 22px 0 18px; min-height: 64px; }
+.tipos { display: flex; flex-wrap: wrap; gap: 8px; }
+.tipo { display: inline-block; padding: 3px 12px; border-radius: 8px; background: var(--c); color: #fff; font-weight: bold; font-size: 15px; text-shadow: 0 1px 2px #000c, 0 0 3px #0009; }
+.parede { display: grid; grid-template-columns: repeat(20, 1fr); gap: 2px; padding: 14px; border-radius: 14px; background: var(--painel); border: 1px solid var(--linha); }
+.parede button { aspect-ratio: 1; min-width: 0; padding: 0; border: 0; border-radius: 10px; cursor: pointer; background: none; opacity: .2; transition: opacity .5s; }
+.parede button::before { content: ''; display: block; width: 100%; height: 100%; background: url(img/ferais.webp) var(--x) var(--y) / 1000% 1000%; image-rendering: pixelated; }
+.parede button.aceso { opacity: 1; background: radial-gradient(closest-side, color-mix(in srgb, var(--aurora) 42%, transparent), transparent); }
+.parede button:hover, .parede button:focus-visible, .parede button[aria-pressed=true] { opacity: 1; background: #b9a7dc40; }
+.quem { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-height: 48px; margin-top: 14px; }
+.quem b { font: bold 22px/1.2 var(--titulo); color: var(--papel); }
+
+/* combate */
+.par { display: grid; grid-template-columns: 1.55fr 1fr; gap: 24px 48px; align-items: center; margin-top: 44px; }
+.par + .par { grid-template-columns: 1fr 1.55fr; margin-top: 64px; }
+.par + .par .foto { order: 2; }
+.foto img { width: 100%; border-radius: 14px; border: 1px solid var(--linha); }
+.par p { margin-top: 14px; }
+.lupa { margin-top: 24px; width: 100%; max-width: 440px; aspect-ratio: 590 / 192; border-radius: 12px; border: 2px solid var(--ouro); overflow: hidden; position: relative; }
+.lupa img { position: absolute; max-width: none; width: 325.4%; left: -5.6%; top: -7.8%; }
+.par figcaption { margin-top: 10px; color: var(--suave); font-size: 16px; }
+
+/* mundo */
+.terras { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 8px; }
+.terras figure { position: relative; overflow: hidden; border-radius: 12px; aspect-ratio: 16 / 9; }
+.terras .grande { grid-area: span 2 / span 2; aspect-ratio: auto; }
+.terras .larga { grid-column: span 2; aspect-ratio: 32.6 / 9; }
+.terras img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+.terras .larga img, .terras .grande img { position: absolute; inset: 0; }
+.terras figcaption { position: absolute; left: 10px; bottom: 10px; padding: 3px 12px; border-radius: 8px; background: #0b0826d9; color: var(--papel); font-size: 15px; }
+.factos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px 48px; margin-top: 40px; }
+.factos p { margin-top: 8px; }
+
+/* demo e compra */
+.venda { display: grid; grid-template-columns: 1.15fr 1fr; gap: 32px 56px; align-items: start; margin-top: 32px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 13px 12px 13px 0; border-bottom: 1px solid var(--linha); vertical-align: top; }
+thead th { color: var(--papel); font: bold 20px/1.3 var(--titulo); }
+tbody th { font-weight: normal; color: var(--suave); }
+.compra { background: var(--painel); border: 1px solid var(--linha); border-radius: 16px; overflow: hidden; }
+.compra > img { width: 100%; aspect-ratio: 1.9; object-fit: cover; object-position: 50% 12%; }
+.compra > div { padding: 24px 26px 28px; }
+.compra .preco { font: bold 34px/1.2 var(--titulo); color: var(--ouro); margin-top: 8px; }
+.compra p { margin: 10px 0 0; }
+.compra .botoes { margin-top: 22px; }
+.compra .botao { flex: 1 1 200px; }
+
+/* perguntas */
+.perguntas { margin-top: 28px; border-top: 1px solid var(--linha); }
+details { border-bottom: 1px solid var(--linha); background: #0b0826a6; }
+summary { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 12px 8px; cursor: pointer; font-size: 19px; color: var(--papel); list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: ''; flex: none; width: 9px; height: 9px; border: solid var(--ouro); border-width: 0 3px 3px 0; transform: rotate(-45deg); transition: transform .2s; }
+details[open] summary::before { transform: rotate(45deg); }
+summary:hover { color: var(--ouro); }
+details > div { padding: 0 8px 22px 32px; }
+details p + p, details table + p, details table + p + p { margin-top: 12px; }
+details table { max-width: 720px; }
+.telemovel { display: grid; grid-template-columns: 1fr auto; gap: 24px 64px; align-items: center; }
+.telemovel > img { width: 250px; border-radius: 22px; border: 6px solid #2b2250; }
+
+footer { margin-top: clamp(56px, 8vw, 104px); padding: 28px var(--lado) calc(36px + env(safe-area-inset-bottom)); background: #0b0826e6; border-top: 1px solid var(--linha); color: var(--suave); display: flex; flex-wrap: wrap; gap: 6px 32px; font-size: 16px; }
+footer a { display: inline-flex; align-items: center; min-height: 44px; }
+footer p { display: flex; align-items: center; min-height: 44px; }
+
+@media (max-width: 1000px) {
+  .barra > a:not(.marca) { display: none; }
+  .topo { min-height: 0; padding-top: 22px; padding-bottom: 0; align-items: center; text-align: center; }
+  .topo h1 { width: min(480px, 88vw); }
+  .topo h1 span { font-size: 21px; margin-left: 0; }
+  .topo .cena { position: static; width: 100%; margin-top: 4px; }
+  .topo .cena img { width: min(100%, 560px, 50svh); min-height: 0; margin: 0 auto; -webkit-mask: linear-gradient(90deg, #0000, #000 14% 86%, #0000); mask: linear-gradient(90deg, #0000, #000 14% 86%, #0000); }
+  .topo .texto { width: 100%; max-width: 560px; margin-top: 18px; }
+  .topo .botoes { justify-content: center; margin-top: 20px; }
+  .par, .par + .par, .venda { grid-template-columns: 1fr; }
+  .par + .par .foto { order: 0; }
+  .parede { grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); }
+  .parede button:not(.aceso) { display: none; }
+  .factos { grid-template-columns: 1fr; }
+}
+@media (min-width: 701px) and (max-width: 1000px) {
+  .compra { display: grid; grid-template-columns: 2fr 3fr; }
+  .compra > img { height: 100%; aspect-ratio: auto; object-position: 50% 0; }
+}
+@media (max-width: 700px) {
+  .noites { grid-template-columns: 1fr 1fr; }
+  .noites button { justify-content: flex-start; }
+  .noites button:last-child { grid-column: span 2; justify-content: center; }
+  .efeito { grid-template-columns: 1fr; min-height: 132px; align-content: start; }
+  .terras { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .terras .larga { aspect-ratio: 2; }
+  .terras .grande { aspect-ratio: 16 / 9; }
+  .telemovel { grid-template-columns: 1fr; }
+  .telemovel > img { margin: 0 auto; }
+  .topo .botoes .botao { flex: 1 1 100%; }
+  .ecra.ao-alto { aspect-ratio: 9 / 16; max-width: calc(84svh * 9 / 16); }
+  details > div { padding-left: 8px; }
+  details table { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+</style>
+</head>
+<body>
+<canvas id="ceu" aria-hidden="true"></canvas>
+
+<header class="barra">
+  <a class="marca" href="#topo">FERAIS</a>
+  <a href="#aurora"><span lang="pt">A aurora</span><span lang="en">The aurora</span></a>
+  <a href="#combate"><span lang="pt">Combate</span><span lang="en">Battles</span></a>
+  <a href="#mundo"><span lang="pt">Mundo</span><span lang="en">World</span></a>
+  <a href="#comprar"><span lang="pt">Demo e compra</span><span lang="en">Demo and purchase</span></a>
+  <div class="linguas" role="group" aria-label="Língua / Language">
+    <button type="button" data-lingua="pt" aria-label="Português">PT</button><button type="button" data-lingua="en" aria-label="English">EN</button>
+  </div>
+</header>
+
+<main>
+<section class="topo" id="topo">
+  <h1><img class="px" src="img/nome.webp" width="1160" height="250" alt="FERAIS"><span lang="pt">A Aurora de Valdária</span><span lang="en">The Aurora of Valdária</span></h1>
+  <picture class="cena">
+    <source media="(max-width: 1000px)" srcset="img/cena-alta.webp" width="1000" height="900">
+    <img class="px" src="img/cena-larga.webp" width="2400" height="1000" alt="">
+  </picture>
+  <div class="texto">
+    <p lang="pt">Um RPG de capturar criaturas em que a aurora muda cada noite, cada rota e cada combate. Esta noite, ela apaga-se.</p>
+    <p lang="en">A creature-collecting RPG where the northern lights shape every night, every route and every battle. Tonight, they go out.</p>
+    <div class="botoes">
+      <a class="botao cheio" data-demo href="https://escaleira.github.io/ferais/"><span lang="pt">Jogar a demo grátis</span><span lang="en">Play the free demo</span></a>
+      <a class="botao leve" href="#trailer" id="ver"><span lang="pt">Ver o trailer</span><span lang="en">Watch the trailer</span></a>
+    </div>
+    <p class="nota" lang="pt">A demo joga-se no browser, sem instalar nada e sem conta.</p>
+    <p class="nota" lang="en">The demo runs in your browser. Nothing to install, no account.</p>
+  </div>
+</section>
+
+<section id="trailer">
+  <h2><span lang="pt">O jogo em movimento</span><span lang="en">The game in motion</span></h2>
+  <div class="ecra">
+    <video playsinline preload="none"></video>
+    <button type="button"><span class="botao cheio"><svg viewBox="0 0 20 22" aria-hidden="true"><path d="M1 1l18 10L1 21z"/></svg><span lang="pt">Ver o trailer</span><span lang="en">Watch the trailer</span></span></button>
+  </div>
+</section>
+
+<section id="aurora">
+  <h2><span lang="pt">Escolhe a aurora desta noite</span><span lang="en">Choose tonight’s aurora</span></h2>
+  <p class="entrada" lang="pt">Em Valdária, cada noite tem a sua cor. Ela dá força a três tipos de golpe, chama Ferais desses tipos para as rotas e torna as cores raras mais fáceis de encontrar. Experimenta: o céu desta página muda contigo.</p>
+  <p class="entrada" lang="en">In Valdária, every night has its own colour. It strengthens three types of move, draws Ferais of those types to the routes and makes rare colours easier to find. Try it: the sky on this page changes with you.</p>
+  <div class="noites" role="group" aria-label="Aurora"></div>
+  <div class="efeito" aria-live="polite"><div class="tipos"></div><p></p></div>
+  <div class="parede"></div>
+  <div class="quem" aria-live="polite"></div>
+</section>
+
+<section id="combate">
+  <h2><span lang="pt">Vês o golpe forte antes de ele chegar</span><span lang="en">See the big hit before it lands</span></h2>
+  <div class="par">
+    <figure class="foto"><img loading="lazy" data-img="pares" width="1440" height="810" data-alt-pt="Combate a pares contra Brutelo e Grilondo, com os avisos dos golpes por baixo do nome de cada um" data-alt-en="Double battle against Brutelo and Grilondo, with a warning of each move under their names"></figure>
+    <div>
+      <h3><span lang="pt">Os líderes avisam, e tu respondes</span><span lang="en">Leaders warn you, and you answer</span></h3>
+      <p lang="pt">Antes de um golpe forte, o aviso vermelho mostra o tipo e, nos combates a pares, quem o vai receber. O líder já escolheu e não muda de ideias: troca de Feral ou bate primeiro.</p>
+      <p lang="en">Before a strong move, a red warning shows its type and, in double battles, its target. The leader has already chosen and will not change their mind: switch Ferais or strike first.</p>
+      <figure>
+        <div class="lupa"><img loading="lazy" data-img="pares" alt=""></div>
+        <figcaption lang="pt">Brutelo prepara um golpe forte de Luta contra o Ventaril.</figcaption>
+        <figcaption lang="en">Brutelo is preparing a strong Fighting move against Ventaril.</figcaption>
+      </figure>
+    </div>
+  </div>
+  <div class="par">
+    <figure class="foto"><img loading="lazy" data-img="golpe" width="1280" height="640" data-alt-pt="O Trovigre acerta no Marulho com um Relâmpago de Aurora" data-alt-en="Trovigre hits Marulho with an Aurora Lightning"></figure>
+    <div>
+      <h3><span lang="pt">Gasta a luz num Golpe de Aurora</span><span lang="en">Spend the light on an Aurora Strike</span></h3>
+      <p lang="pt">Uma vez por combate, a aurora desce sobre o teu Feral: o golpe bate com metade mais de força, nunca falha e ganha um efeito que depende do tipo. Os líderes também o sabem usar.</p>
+      <p lang="en">Once per battle, the aurora comes down on your Feral: the move hits half again as hard, never misses and gains an effect that depends on its type. Leaders know how to use it too.</p>
+    </div>
+  </div>
+</section>
+
+<section id="mundo">
+  <h2><span lang="pt">Uma região inteira para atravessar</span><span lang="en">A whole region to cross</span></h2>
+  <p class="entrada" lang="pt">Vinte e três zonas, com onze cidades e dez ginásios, cada um com o seu enigma. Nas rotas, os Ferais andam à solta: vês quem vem aí antes de lutares.</p>
+  <p class="entrada" lang="en">Twenty-three areas, with eleven towns and ten gyms, each gym with its own puzzle. On the routes, Ferais roam free: you see who is coming before you fight.</p>
+  <div class="terras">
+    <figure class="grande"><img loading="lazy" src="img/terra-floresta.webp" width="1088" height="612" alt=""><figcaption>Mata Sussurrante</figcaption></figure>
+    <figure class="larga"><img loading="lazy" src="img/terra-aurora.webp" width="1088" height="612" alt=""><figcaption>Cume da Aurora</figcaption></figure>
+    <figure><img loading="lazy" src="img/terra-costa.webp" width="1088" height="612" alt=""><figcaption>Porto Maré</figcaption></figure>
+    <figure><img loading="lazy" src="img/terra-deserto.webp" width="1088" height="612" alt=""><figcaption>Deserto de Âmbar</figcaption></figure>
+    <figure><img loading="lazy" src="img/terra-pantano.webp" width="1088" height="612" alt=""><figcaption>Pântano Turvo</figcaption></figure>
+    <figure><img loading="lazy" src="img/terra-neve.webp" width="1088" height="612" alt=""><figcaption>Planalto Branco</figcaption></figure>
+    <figure class="larga"><img loading="lazy" src="img/terra-vulcao.webp" width="1088" height="612" alt=""><figcaption>Campos de Cinza</figcaption></figure>
+  </div>
+  <div class="factos">
+    <div><h3><span lang="pt">Catorze missões</span><span lang="en">Fourteen quests</span></h3>
+      <p lang="pt">Algumas têm escolhas que mudam uma cidade.</p><p lang="en">Some have choices that change a town.</p></div>
+    <div><h3><span lang="pt">Depois do final</span><span lang="en">After the ending</span></h3>
+      <p lang="pt">Uma torre sem fim, desforras com os líderes, um desafio por dia e Ferais de cores raras.</p><p lang="en">An endless tower, rematches with the leaders, a daily challenge and Ferais in rare colours.</p></div>
+    <div><h3><span lang="pt">À tua maneira</span><span lang="en">Your way</span></h3>
+      <p lang="pt">Três dificuldades, texto maior, menos clarões e menos movimento.</p><p lang="en">Three difficulty levels, larger text, fewer flashes and less motion.</p></div>
+  </div>
+</section>
+
+<section id="comprar">
+  <h2><span lang="pt">Começa pela demo</span><span lang="en">Start with the demo</span></h2>
+  <p class="entrada" lang="pt">Se gostares, levas a tua partida para o jogo completo e continuas onde ficaste.</p>
+  <p class="entrada" lang="en">If you like it, take your save to the full game and carry on where you stopped.</p>
+  <div class="venda">
+    <table>
+      <thead><tr><td></td><th scope="col">Demo</th><th scope="col"><span lang="pt">Jogo completo</span><span lang="en">Full game</span></th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><span lang="pt">História</span><span lang="en">Story</span></th><td><span lang="pt">Até ao primeiro ginásio</span><span lang="en">Up to the first gym</span></td><td><span lang="pt">Até ao fim, e a torre depois</span><span lang="en">To the end, and the tower after it</span></td></tr>
+        <tr><th scope="row"><span lang="pt">Zonas</span><span lang="en">Areas</span></th><td>3</td><td>23</td></tr>
+        <tr><th scope="row"><span lang="pt">Cidades</span><span lang="en">Towns</span></th><td>2</td><td>11</td></tr>
+        <tr><th scope="row"><span lang="pt">Ginásios</span><span lang="en">Gyms</span></th><td>1</td><td>10</td></tr>
+        <tr><th scope="row"><span lang="pt">Onde se joga</span><span lang="en">Plays on</span></th><td>Browser</td><td><span lang="pt">Windows e Android</span><span lang="en">Windows and Android</span></td></tr>
+        <tr><th scope="row">Internet</th><td><span lang="pt">Só para abrir a primeira vez</span><span lang="en">Only to open it the first time</span></td><td><span lang="pt">Não precisa</span><span lang="en">Not needed</span></td></tr>
+      </tbody>
+    </table>
+    <div class="compra">
+      <img loading="lazy" data-img="capa" width="900" height="714" alt="">
+      <div>
+        <h3><span lang="pt">FERAIS, o jogo completo</span><span lang="en">FERAIS, the full game</span></h3>
+        <p class="preco" hidden></p>
+        <p lang="pt">Para Windows e Android. Sem anúncios, sem conta e sem mais nada para comprar lá dentro.</p>
+        <p lang="en">For Windows and Android. No ads, no account and nothing else to buy inside.</p>
+        <div class="botoes">
+          <a class="botao cheio" id="compra" hidden><span lang="pt">Comprar no itch.io</span><span lang="en">Buy on itch.io</span></a>
+          <span class="botao parado" id="breve"><span lang="pt">Em breve no itch.io</span><span lang="en">Coming soon to itch.io</span></span>
+          <a class="botao leve" data-demo href="https://escaleira.github.io/ferais/"><span lang="pt">Jogar a demo grátis</span><span lang="en">Play the free demo</span></a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="perguntas">
+  <h2><span lang="pt">Antes de jogares</span><span lang="en">Before you play</span></h2>
+  <div class="telemovel">
+  <div class="perguntas">
+    <details open><summary><span lang="pt">Como se joga?</span><span lang="en">What are the controls?</span></summary><div>
+      <table>
+        <thead><tr><td></td><th scope="col"><span lang="pt">Teclado</span><span lang="en">Keyboard</span></th><th scope="col"><span lang="pt">Comando</span><span lang="en">Controller</span></th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><span lang="pt">Andar</span><span lang="en">Move</span></th><td><span lang="pt">Setas ou WASD</span><span lang="en">Arrows or WASD</span></td><td><span lang="pt">Cruzeta</span><span lang="en">D-pad</span></td></tr>
+          <tr><th scope="row"><span lang="pt">Falar, confirmar</span><span lang="en">Talk, confirm</span></th><td><span lang="pt">Z, Enter ou Espaço</span><span lang="en">Z, Enter or Space</span></td><td>A</td></tr>
+          <tr><th scope="row"><span lang="pt">Menu, voltar</span><span lang="en">Menu, back</span></th><td><span lang="pt">X ou Esc</span><span lang="en">X or Esc</span></td><td><span lang="pt">B ou Start</span><span lang="en">B or Start</span></td></tr>
+          <tr><th scope="row"><span lang="pt">Correr</span><span lang="en">Run</span></th><td>Shift</td><td>X</td></tr>
+        </tbody>
+      </table>
+      <p lang="pt">As teclas mudam-se em Opções. No telemóvel e no tablet, os botões estão no ecrã.</p>
+      <p lang="en">Keys can be changed in Options. On a phone or tablet, the buttons are on the screen.</p>
+    </div></details>
+    <details><summary><span lang="pt">Funciona no meu computador ou telemóvel?</span><span lang="en">Will it run on my computer or phone?</span></summary><div>
+      <p lang="pt">No computador, com Windows 10 ou 11 e o Edge, o Chrome ou o Brave (o Edge já vem com o Windows). No telemóvel, com Android 8.0 ou mais recente.</p>
+      <p lang="pt">A transferência tem cerca de 1 MB. No Windows, deixa 200 MB livres: a janela do jogo guarda também um perfil do browser.</p>
+      <p lang="en">On a computer, with Windows 10 or 11 and Edge, Chrome or Brave (Edge comes with Windows). On a phone, with Android 8.0 or later.</p>
+      <p lang="en">The download is about 1 MB. On Windows, leave 200 MB free: the game window also keeps a browser profile.</p>
+    </div></details>
+    <details><summary><span lang="pt">Posso levar a partida da demo?</span><span lang="en">Can I keep my demo save?</span></summary><div>
+      <p lang="pt">Sim. Na demo, usa Exportar; no jogo completo, usa Importar. Continuas com a mesma equipa.</p>
+      <p lang="en">Yes. Use Export in the demo and Import in the full game. You carry on with the same team.</p>
+    </div></details>
+    <details><summary><span lang="pt">Porque é que o Windows ou o Android pedem confirmação?</span><span lang="en">Why does Windows or Android ask me to confirm?</span></summary><div>
+      <p lang="pt">No Windows pode aparecer «O Windows protegeu o seu PC» na primeira vez, porque o ficheiro ainda não tem uma assinatura paga. No Android, é preciso autorizar o browser ou a aplicação de ficheiros a instalar aplicações.</p>
+      <p lang="en">On Windows, “Windows protected your PC” may appear the first time, because the file has no paid signature yet. On Android, you must allow your browser or file app to install apps.</p>
+    </div></details>
+    <details><summary><span lang="pt">Em que línguas está?</span><span lang="en">Which languages does it have?</span></summary><div>
+      <p lang="pt">Português, português do Brasil, inglês, espanhol, francês e alemão. Os nomes das terras e dos Ferais ficam em português em todas.</p>
+      <p lang="en">English, Portuguese, Brazilian Portuguese, Spanish, French and German. Place and creature names stay in Portuguese in all of them.</p>
+    </div></details>
+    <details><summary><span lang="pt">Foi usada IA a fazer o jogo?</span><span lang="en">Was AI used to make the game?</span></summary><div>
+      <p lang="pt">Sim. Este jogo foi feito com a ajuda de IA generativa.</p>
+      <p lang="en">Yes. This game was made with the help of generative AI.</p>
+    </div></details>
+  </div>
+  <img loading="lazy" data-img="telemovel" width="540" height="1080" data-alt-pt="O jogo num telemóvel, com os botões no ecrã" data-alt-en="The game on a phone, with on-screen buttons">
+  </div>
+</section>
+</main>
+
+<footer>
+  <p id="autor" hidden></p>
+  <a id="contacto" hidden><span lang="pt">Perguntas ou erros</span><span lang="en">Questions or a bug to report</span></a>
+  <a href="https://escaleira.github.io/ferais/privacidade.html"><span lang="pt">Privacidade</span><span lang="en">Privacy</span></a>
+  <p><span lang="pt">Feito com a ajuda de IA generativa.</span><span lang="en">Made with the help of generative AI.</span></p>
+</footer>
+
+<script src="dados.js"></script>
+<script>
+{
+  const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)], raiz = document.documentElement;
+  const TIPOS_EN = { normal: 'Normal', fogo: 'Fire', agua: 'Water', planta: 'Plant', eletrico: 'Electric', gelo: 'Ice', luta: 'Fighting', veneno: 'Poison', terra: 'Earth', vento: 'Wind', mente: 'Mind', inseto: 'Bug', pedra: 'Rock', sombra: 'Shadow', dragao: 'Dragon' };
+  /* o que cada aurora acrescenta ao Golpe de Aurora */
+  const NOITES = {
+    verde: ['Verde', 'Green', 'suga um terço do dano que causa', 'drains a third of the damage dealt'],
+    rubra: ['Rubra', 'Crimson', 'costuma deixar queimaduras', 'often leaves burns'],
+    azul: ['Azul', 'Blue', 'abranda o adversário', 'slows the foe down'],
+    violeta: ['Violeta', 'Violet', 'enfraquece o Especial do adversário', 'weakens the foe’s Special'],
+    dourada: ['Dourada', 'Golden', 'aumenta a Velocidade de quem o usa', 'raises the user’s Speed'],
+  };
+  const calma = matchMedia('(prefers-reduced-motion: reduce)'), estreito = matchMedia('(max-width: 700px)');
+  let en = raiz.lang === 'en', noite = DADOS.auroras[0], feral = -1;
+  const tipoNome = t => en ? TIPOS_EN[t] : DADOS.tipos[t][0];
+  const chapa = t => { const e = document.createElement('span'); e.className = 'tipo'; e.style.setProperty('--c', DADOS.tipos[t][1]); e.textContent = tipoNome(t); return e; };
+
+  /* ---- o céu: as cortinas de luz do próprio jogo ---- */
+  const tela = $('#ceu'), g = tela.getContext('2d'); let W = 0, H = 0, ceu, estrelas = [], forca = 1; const noites = $('.noites'), parede = $('.parede');
+  const cor = noite.rgb.map(c => c.split(',').map(Number));
+  const mede = () => {
+    W = tela.width = Math.max(60, Math.ceil(innerWidth / 6)); H = tela.height = Math.max(60, Math.ceil(innerHeight / 6));
+    ceu = g.createLinearGradient(0, 0, 0, H); ceu.addColorStop(0, '#080622'); ceu.addColorStop(.55, '#150f40'); ceu.addColorStop(1, '#2a1754');
+    let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647; estrelas = Array.from({ length: W * H / 260 | 0 }, () => [r() * W | 0, r() * H * .8 | 0, r()]);
+  };
+  const pinta = t => {
+    g.globalCompositeOperation = 'source-over'; g.fillStyle = ceu; g.fillRect(0, 0, W, H);
+    /* cheia no topo da página, a meia luz onde se escolhe a cor e quase apagada por trás do texto do resto */
+    const longe = Math.abs(noites.getBoundingClientRect().top - innerHeight * .5) / innerHeight, meta = scrollY < innerHeight * .4 ? 1 : longe < .6 ? .5 : .16, e = H / 130;
+    forca += (meta - forca) * (calma.matches ? 1 : .2);
+    for (const [x, y, b] of estrelas) { g.globalAlpha = Math.max(.35, forca) * (.25 + .5 * b * (.6 + .4 * Math.sin(t / 900 + b * 40))); g.fillStyle = '#fff'; g.fillRect(x, y, 1, 1); }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'lighter';
+    cor.forEach((c, i) => noite.rgb[i].split(',').forEach((v, k) => { c[k] += (v - c[k]) * (calma.matches ? 1 : .12); }));
+    for (let b = 0; b < 3; b++) {
+      const c = cor[b].map(Math.round).join(',');
+      for (let x = 0; x < W; x += 2) {
+        const u = x * 6, y = (10 + b * 17 + Math.sin(u / 220 + t / 2100 + b * 2) * 11 + Math.sin(u / 86 - t / 1300 + b) * 4) * e, h = (44 + Math.sin(u / 150 + t / 900 + b) * 16) * e;
+        const f = g.createLinearGradient(0, y - h * .35, 0, y + h); f.addColorStop(0, `rgba(${c},0)`); f.addColorStop(.35, `rgba(${c},${.3 * forca})`); f.addColorStop(1, `rgba(${c},0)`);
+        g.fillStyle = f; g.fillRect(x, y - h * .35, 2, h * 1.35);
+      }
+    }
+  };
+  let antes = 0; const passo = t => { if (!calma.matches && !document.hidden && t - antes > 66) { antes = t; pinta(t); } requestAnimationFrame(passo); };
+  const parado = () => { if (calma.matches) pinta(4000); };
+  mede(); pinta(4000); addEventListener('resize', () => { mede(); pinta(antes || 4000); }); addEventListener('scroll', parado, { passive: true }); requestAnimationFrame(passo);
+
+  /* ---- as cinco noites e a parede dos 100 ---- */
+  DADOS.auroras.forEach(a => { const b = document.createElement('button'); b.type = 'button'; b.style.setProperty('--c', a.c); b.append(document.createElement('i'), document.createElement('span')); b.onclick = () => { noite = a; mostra(); parado(); }; a.b = b; noites.append(b); });
+  const ferais = DADOS.especies.map(([nome, tipos], i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.style.setProperty('--x', i % 10 * 100 / 9 + '%'); b.style.setProperty('--y', (i / 10 | 0) * 100 / 9 + '%');
+    b.onclick = () => { feral = i; quem(); }; b.onpointerenter = e => { if (e.pointerType === 'mouse') { feral = i; quem(); } }; parede.append(b); return { nome, tipos, b };
+  });
+  const quem = () => {
+    const q = $('.quem'), f = ferais[feral]; ferais.forEach((x, i) => x.b.setAttribute('aria-pressed', i === feral));
+    if (f) { const n = document.createElement('b'); n.textContent = f.nome || '???'; q.replaceChildren(n, ...f.tipos.map(chapa)); if (!f.nome) q.append(en ? 'A legend you will have to find.' : 'Uma lenda que vais ter de encontrar.'); return; }
+    const n = ferais.filter(x => x.b.classList.contains('aceso')).length; q.textContent = en ? `${n} of the 100 Ferais belong to these types. Pick one to see its name.` : `${n} dos 100 Ferais são destes tipos. Toca num para veres o nome.`;
+  };
+  const mostra = () => {
+    const i = en ? 1 : 0, n = NOITES[noite.k]; raiz.style.setProperty('--aurora', noite.c);
+    DADOS.auroras.forEach(a => { a.b.lastChild.textContent = NOITES[a.k][i]; a.b.setAttribute('aria-pressed', a === noite); });
+    $('.efeito .tipos').replaceChildren(...noite.t.map(chapa));
+    $('.efeito p').textContent = en ? `With these types, the Aurora Strike ${n[3]}.` : `Com estes tipos, o Golpe de Aurora ${n[2]}.`;
+    ferais.forEach(f => { f.b.classList.toggle('aceso', f.tipos.some(t => noite.t.includes(t))); f.b.setAttribute('aria-label', f.nome || '???'); });
+    if (feral >= 0 && !ferais[feral].b.classList.contains('aceso')) feral = -1; quem();
+  };
+
+  /* ---- trailer: ao comprido no computador, ao alto no telemóvel ---- */
+  const ecra = $('.ecra'), video = $('video');
+  const fita = () => {
+    const alto = estreito.matches, l = en ? 'en' : 'pt', src = `${LOJA.trailer}ferais-trailer${en ? '-en' : ''}${alto ? '-alto' : ''}.mp4`; if (video.getAttribute('src') === src) return;
+    ecra.classList.toggle('ao-alto', alto); ecra.classList.remove('a-dar'); video.controls = false; video.poster = `img/video-${l}${alto ? '-alto' : ''}.webp`; video.src = src;
+  };
+  const toca = () => { ecra.classList.add('a-dar'); const p = video.play(); if (p) p.catch(() => { }); };
+  $('button', ecra).onclick = toca; $('#ver').addEventListener('click', toca); video.addEventListener('play', () => { ecra.classList.add('a-dar'); video.controls = true; }); estreito.addEventListener('change', () => { if (video.paused) fita(); });
+
+  /* ---- língua ---- */
+  const lingua = l => {
+    en = l === 'en'; raiz.lang = l; document.title = en ? 'FERAIS: Creature RPG' : 'FERAIS: RPG de criaturas';
+    $$('[data-lingua]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lingua === l));
+    $$('[data-img]').forEach(i => { i.src = `img/${i.dataset.img}-${l}.webp`; if (i.dataset.altPt) i.alt = en ? i.dataset.altEn : i.dataset.altPt; });
+    $('#autor').textContent = (en ? 'Made by ' : 'Feito por ') + LOJA.autor; video.setAttribute('aria-label', en ? 'Trailer with gameplay and music; the text is on the screen' : 'Trailer com imagens do jogo e música; o texto aparece no ecrã'); fita(); mostra();
+  };
+  $$('[data-lingua]').forEach(b => b.onclick = () => { try { localStorage.setItem('ferais-pagina-lingua', b.dataset.lingua); } catch (e) { } lingua(b.dataset.lingua); });
+
+  /* ---- loja ---- */
+  $$('[data-demo]').forEach(a => { a.href = LOJA.demo; });
+  if (LOJA.comprar) { $('#compra').href = LOJA.comprar; $('#compra').hidden = false; $('#breve').hidden = true; }
+  if (LOJA.preco) { $('.preco').textContent = LOJA.preco; $('.preco').hidden = false; }
+  if (LOJA.autor) $('#autor').hidden = false;
+  if (LOJA.contacto) { const c = $('#contacto'); c.href = LOJA.contacto.includes('@') ? 'mailto:' + LOJA.contacto : LOJA.contacto; c.hidden = false; }
+  lingua(raiz.lang);
+}
+</script>
+</body>
+</html>
